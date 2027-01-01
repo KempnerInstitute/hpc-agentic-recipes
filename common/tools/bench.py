@@ -138,13 +138,12 @@ def timed_batch(url, key, model, prompt, max_tokens, concurrency, timeout):
     prompt_tokens = next((p for _, p in results if p), None)
     if len(completed) != concurrency:
         raise RuntimeError("only %d of %d requests returned usage" % (len(completed), concurrency))
-    short = min(completed)
-    if short != max_tokens:
-        # ignore_eos should make this exact. A clamped count makes the slope denominator wrong, which
-        # would silently misreport the rate, so fail instead of warning.
-        raise RuntimeError("asked for %d output tokens, server returned %d; slope would be wrong"
-                           % (max_tokens, short))
-    return elapsed, prompt_tokens, short
+    # The slope assumes the same amount of work on every stream.
+    for count in completed:
+        if count != max_tokens:
+            raise RuntimeError("asked for %d output tokens, server returned %d; slope would be wrong"
+                               % (max_tokens, count))
+    return elapsed, prompt_tokens, max_tokens
 
 
 def main():
